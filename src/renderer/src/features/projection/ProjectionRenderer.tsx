@@ -629,12 +629,14 @@ export default function ProjectionRenderer({ primary = true, muted = false }: Pr
       text.style.fontSize = `${size}px`;
     }
 
-    // If a line still doesn't fit on one row even at the smallest size the
-    // common case will shrink to, fall back to letting it wrap. Re-search from
-    // the full theme size (not continuing from wherever the nowrap pass left
-    // off) down to a readable floor — never shrink past the point where text
-    // stops being legible on a projector just to avoid clipping.
-    if (text.scrollWidth > maxW) {
+    // If content still doesn't fit at the smallest size the common case will
+    // shrink to — whether because a line is too wide or there are simply too
+    // many lines to fit vertically — fall back to letting lines wrap and
+    // re-search from the full theme size (not continuing from wherever the
+    // nowrap pass left off) down to a readable floor — never shrink past the
+    // point where text stops being legible on a projector just to avoid
+    // clipping.
+    if (text.scrollWidth > maxW || text.scrollHeight > maxH) {
       for (const line of lines) line.style.whiteSpace = "normal";
       const readableFloor = 20;
       size = theme.fontSize;

@@ -67,6 +67,9 @@ export const lineupItems = sqliteTable('lineup_items', {
   musicPlayerDir:         text('music_player_dir'),
   // JSON: { slides: { id: string; text: string }[] } — ad-hoc multi-slide text content
   customText:             text('custom_text'),
+  // Automatic display routing applied only while this item is live. Null/absent
+  // (pre-existing rows) behaves exactly like 'default' — backward compatible.
+  displayRouting:         text('display_routing', { enum: ['default', 'stage_only', 'both_screens'] }),
 })
 
 // ── Themes ────────────────────────────────────────────────────────────────────

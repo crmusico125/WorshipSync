@@ -351,6 +351,14 @@ export function registerLineupHandlers(): void {
     return true
   })
 
+  ipcMain.handle('lineup:setDisplayRouting', (_e, lineupItemId: number, routing: 'default' | 'stage_only' | 'both_screens' | null) => {
+    db.update(lineupItems)
+      .set({ displayRouting: routing })
+      .where(eq(lineupItems.id, lineupItemId))
+      .run()
+    return true
+  })
+
   ipcMain.handle('lineup:setSectionOrder', (_e, lineupItemId: number, sectionIds: number[]) => {
     db.update(lineupItems)
       .set({ sectionOrder: JSON.stringify(sectionIds) })

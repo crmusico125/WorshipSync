@@ -391,5 +391,16 @@ export function runMigrations(): void {
     console.error('[db] migration error (lineup_items custom_text):', e)
   }
 
+  // ── Migration: add display_routing column to lineup_items ───────────────
+  try {
+    const colsDisplayRouting = sqlite.prepare("PRAGMA table_info(lineup_items)").all() as { name: string }[]
+    if (!colsDisplayRouting.some(c => c.name === 'display_routing')) {
+      sqlite.exec(`ALTER TABLE lineup_items ADD COLUMN display_routing TEXT`)
+      console.log('[db] migration: added display_routing column to lineup_items')
+    }
+  } catch (e) {
+    console.error('[db] migration error (lineup_items display_routing):', e)
+  }
+
   console.log('[db] migrations complete')
 }

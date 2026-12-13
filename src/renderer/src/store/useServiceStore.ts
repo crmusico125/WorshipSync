@@ -2,6 +2,8 @@ import { create } from 'zustand'
 
 export type LineupItemType = 'song' | 'scripture' | 'media' | 'media_collection' | 'countdown' | 'announcement' | 'note' | 'section' | 'bible' | 'music_player' | 'custom_text'
 
+export type DisplayRoutingPreset = 'default' | 'stage_only' | 'both_screens'
+
 export interface CustomTextSlide {
   id: string
   text: string
@@ -26,6 +28,7 @@ export interface LineupItem {
   mediaCollection: string | null
   musicPlayerDir: string | null
   customText: string | null
+  displayRouting: DisplayRoutingPreset | null
   song: {
     id: number
     title: string
@@ -68,6 +71,7 @@ interface ServiceStore {
   loadLineup: (serviceDateId: number) => Promise<void>
   patchLineupItemSectionOrder: (lineupItemId: number, sectionIds: number[]) => void
   patchImageScaleMode: (lineupItemId: number, mode: 'cover' | 'contain' | 'stretch') => void
+  setDisplayRouting: (lineupItemId: number, routing: DisplayRoutingPreset | null) => void
   addSongToLineup: (songId: number) => Promise<void>
   addScriptureToLineup: (data: { title: string; scriptureRef: string }) => Promise<void>
   addMediaToLineup: (data: { title: string; mediaPath: string }) => Promise<void>
@@ -155,6 +159,15 @@ export const useServiceStore = create<ServiceStore>((set, get) => ({
       ),
     }))
     window.worshipsync.lineup.setImageScaleMode(lineupItemId, mode)
+  },
+
+  setDisplayRouting: (lineupItemId: number, routing: DisplayRoutingPreset | null) => {
+    set(state => ({
+      lineup: state.lineup.map(item =>
+        item.id === lineupItemId ? { ...item, displayRouting: routing } : item
+      ),
+    }))
+    window.worshipsync.lineup.setDisplayRouting(lineupItemId, routing)
   },
 
   addSongToLineup: async (songId: number) => {

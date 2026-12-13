@@ -33,6 +33,7 @@ import { createControlWindow, notifyDisplaysChanged } from './features/windows/c
 import { registerProjectionHandlers } from './features/windows/projection'
 import { registerConfidenceHandlers, createConfidenceWindow } from './features/windows/confidence'
 import { registerSlideHandlers } from './features/slide/handlers'
+import { registerDisplayHandlers } from './features/display/handlers'
 import { registerStageDisplayHandlers } from './features/stage-display/handlers'
 import { startStageServer } from './features/stage-display/server'
 import { stopStageServer } from './features/stage-display/server'
@@ -66,6 +67,7 @@ app.whenReady().then(() => {
 
   // Register all IPC handlers
   registerSlideHandlers()
+  registerDisplayHandlers()
   registerProjectionHandlers()
   registerConfidenceHandlers()
   registerStageDisplayHandlers(writeAppState)

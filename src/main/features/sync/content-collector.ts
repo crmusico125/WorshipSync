@@ -154,6 +154,7 @@ export function collectServiceContent(serviceDateId: number): CollectedContent {
       mediaCollection: item.mediaCollection,
       hasMusicPlayerDir: item.itemType === 'music_player' && !!item.musicPlayerDir,
       customText: item.customText,
+      displayRouting: item.displayRouting,
     }
   })
 

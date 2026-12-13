@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron'
 import { windows, stage } from '../../lib/state'
 import { broadcastAll, broadcastPwa } from '../../lib/broadcast'
+import { onItemWentLive } from '../../lib/displayState'
 
 function nextLinesFromLineup(
   lineupIdx: number,
@@ -46,6 +47,11 @@ export function registerSlideHandlers(): void {
       : -1
     const isRealLineupItem = resolvedLineupIdx !== -1
     if (isRealLineupItem) stage.currentLineupIdx = resolvedLineupIdx
+
+    // Apply/restore Stage Presentation Mode's automatic per-item display routing.
+    // Ad-hoc content (no real lineup position) never carries a routing preset,
+    // so it's skipped — it can't trigger or clear automatic routing.
+    if (isRealLineupItem && lineupItemId !== undefined) onItemWentLive(lineupItemId)
 
     // Augment the payload for the confidence window with next lines computed from
     // stage.lineup (the same source the stage display uses).  This guarantees
@@ -128,6 +134,10 @@ export function registerSlideHandlers(): void {
 
   ipcMain.on('slide:logo', (_event, show: boolean) => {
     windows.projection?.webContents.send('slide:logo', show)
+    // Also forwarded to confidence so Mirror mode (which reuses the projection
+    // renderer) reflects the logo screen too — a no-op for Confidence/Blackout
+    // mode, which don't render it.
+    windows.confidence?.webContents.send('slide:logo', show)
     stage.logo = show
     broadcastAll({ type: 'logo', isLogo: show })
   })
@@ -158,6 +168,9 @@ export function registerSlideHandlers(): void {
       }, 50)
     }
     windows.projection.webContents.send('slide:videoControl', action)
+    // Mirrored video is always muted, so it never needs the trusted-gesture
+    // dance above — the confidence renderer just calls vid.play() directly.
+    windows.confidence?.webContents.send('slide:videoControl', action)
   })
 
   // Re-issues a trusted-gesture play() call on demand. The immediate/50ms retries
@@ -175,12 +188,14 @@ export function registerSlideHandlers(): void {
     if (windows.projection && !windows.projection.isDestroyed()) {
       windows.projection.webContents.send('slide:videoSeek', time)
     }
+    windows.confidence?.webContents.send('slide:videoSeek', time)
   })
 
   ipcMain.on('slide:videoLoop', (_event, loop: boolean) => {
     if (windows.projection && !windows.projection.isDestroyed()) {
       windows.projection.webContents.send('slide:videoLoop', loop)
     }
+    windows.confidence?.webContents.send('slide:videoLoop', loop)
   })
 
   // Reports the projection window's actual video playback position — the source of

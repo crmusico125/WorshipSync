@@ -128,6 +128,8 @@ contextBridge.exposeInMainWorld('worshipsync', {
                         ipcRenderer.invoke('lineup:addCustomText', serviceDateId, data),
     updateCustomText: (lineupItemId: number, data: { title?: string; customText?: string }) =>
                         ipcRenderer.invoke('lineup:updateCustomText', lineupItemId, data),
+    setDisplayRouting: (lineupItemId: number, routing: 'default' | 'stage_only' | 'both_screens' | null) =>
+                        ipcRenderer.invoke('lineup:setDisplayRouting', lineupItemId, routing),
     updateAnnouncement: (lineupItemId: number, data: { title?: string; content?: string }) =>
                         ipcRenderer.invoke('lineup:updateAnnouncement', lineupItemId, data),
     updateScripture:    (lineupItemId: number, data: { title?: string; scriptureRef?: string }) =>
@@ -261,6 +263,32 @@ contextBridge.exposeInMainWorld('worshipsync', {
     },
   },
 
+  // Stage Presentation Mode — single authoritative display state (mainBlackout +
+  // confidenceMode), shared by the Main Projection window, the Confidence
+  // Monitor window, the desktop Presenter, and every PWA Controller.
+  display: {
+    getState: () => ipcRenderer.invoke('display:getState') as Promise<DisplayState>,
+    setConfidenceMode: (mode: ConfidenceMode) => ipcRenderer.invoke('display:setConfidenceMode', mode) as Promise<DisplayState>,
+    setMainBlackout: (blackout: boolean) => ipcRenderer.invoke('display:setMainBlackout', blackout) as Promise<DisplayState>,
+    activateStagePresentation: () => ipcRenderer.invoke('display:activateStagePresentation') as Promise<DisplayState>,
+    restoreDisplays: () => ipcRenderer.invoke('display:restoreDisplays') as Promise<DisplayState>,
+    // Control window only — pushed whenever the state changes from any source.
+    onStateChanged: (cb: (state: DisplayState) => void) => {
+      ipcRenderer.on('display:stateChanged', (_e, state) => cb(state))
+      return () => ipcRenderer.removeAllListeners('display:stateChanged')
+    },
+    // Projection window only — mainBlackout is the only field it needs to render.
+    onMainBlackoutChanged: (cb: (blackout: boolean) => void) => {
+      ipcRenderer.on('display:mainBlackoutChanged', (_e, blackout) => cb(blackout))
+      return () => ipcRenderer.removeAllListeners('display:mainBlackoutChanged')
+    },
+    // Confidence window only — confidenceMode is the only field it needs to render.
+    onConfidenceModeChanged: (cb: (mode: ConfidenceMode) => void) => {
+      ipcRenderer.on('display:confidenceModeChanged', (_e, mode) => cb(mode))
+      return () => ipcRenderer.removeAllListeners('display:confidenceModeChanged')
+    },
+  },
+
   pwa: {
     syncLineup: (items: unknown[], currentIdx: number, serviceDate: string | null, serviceTime: string | null) =>
       ipcRenderer.send('pwa:syncLineup', items, currentIdx, serviceDate, serviceTime),
@@ -333,4 +361,14 @@ interface SlidePayload {
     accentColor?: string
     scriptureRefPosition?: 'top' | 'bottom-right' | 'bottom-center' | 'hidden'
   }
+}
+
+type ConfidenceMode = 'confidence' | 'mirror' | 'blackout'
+
+interface DisplayState {
+  mainBlackout: boolean
+  confidenceMode: ConfidenceMode
+  stagePresentationActive: boolean
+  autoRouting: { lineupItemId: number; preset: 'default' | 'stage_only' | 'both_screens' } | null
+  canRestore: boolean
 }

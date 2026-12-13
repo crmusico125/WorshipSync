@@ -6,6 +6,7 @@ import {
   getPowerSaveBlockerId, setPowerSaveBlockerId,
   getMovingProjection, setMovingProjection,
 } from '../../lib/state'
+import { resetDisplayState } from '../../lib/displayState'
 
 export function createProjectionWindow(displayId?: number): void {
   const displays = screen.getAllDisplays()
@@ -64,6 +65,9 @@ export function createProjectionWindow(displayId?: number): void {
       windows.confidence.close()
       windows.confidence = null
     }
+    // The live show has ended — clear any Stage Presentation / auto-routing
+    // state so the next service always starts from a clean default.
+    resetDisplayState()
     windows.control?.webContents.send('window:projectionClosed')
   })
 

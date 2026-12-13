@@ -71,6 +71,9 @@ export interface PwaLineupItem {
   // Filenames scanned from a music_player item's folder, kept per-item so any
   // of them can be browsed from the PWA, not just whichever is open on desktop.
   musicPlayerTracks?: string[]
+  // Automatic display routing preset, applied only while this item is live —
+  // see src/main/lib/displayState.ts. Absent/null behaves like 'default'.
+  displayRouting?: 'default' | 'stage_only' | 'both_screens' | null
 }
 
 export interface BibleBrowserVerse {

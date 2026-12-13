@@ -234,7 +234,7 @@ export default function BuilderScreen({ serviceId, onGoLive, projectionOpen, onR
     removeSongFromLineup, loadServices, selectService,
     services, reorderLineup, updateStatus, updateService,
     patchLineupItemSectionOrder, patchImageScaleMode, setMediaLoop, addSectionToLineup,
-    addCustomTextToLineup, updateCustomText,
+    addCustomTextToLineup, updateCustomText, setDisplayRouting,
   } = useServiceStore()
   const { loadSongs } = useSongStore()
 
@@ -2267,6 +2267,10 @@ export default function BuilderScreen({ serviceId, onGoLive, projectionOpen, onR
               if (!currentItem) return
               patchImageScaleMode(currentItem.id, mode)
             }}
+            onDisplayRoutingChange={(routing) => {
+              if (!currentItem) return
+              setDisplayRouting(currentItem.id, routing)
+            }}
             notes={notesMap[currentItem?.id ?? -1] ?? ""}
             onNotesChange={(val) => {
               if (!currentItem) return
@@ -2572,7 +2576,7 @@ function ItemSettingsPanel({
   currentItem, notes, onNotesChange, onNotesBlur,
   slide, theme, bg, canCustomize, readOnly, isOverridden,
   pendingBg, savingBg, onSaveBgToSong, onSaveBgToService, onDiscardBg,
-  songStyleOverrides, onThemeChange, onThemeReset, onBgChange, onScaleModeChange,
+  songStyleOverrides, onThemeChange, onThemeReset, onBgChange, onScaleModeChange, onDisplayRoutingChange,
   annPreviewTitle, annCards, scriptureTextAlign, scriptureRefPosition,
 }: {
   currentItem: LineupItemWithSong | null
@@ -2595,6 +2599,7 @@ function ItemSettingsPanel({
   onThemeReset?: () => void
   onBgChange: (path: string | null) => void
   onScaleModeChange: (mode: 'cover' | 'contain' | 'stretch') => void
+  onDisplayRoutingChange: (routing: 'default' | 'stage_only' | 'both_screens' | null) => void
   annPreviewTitle?: string
   annCards?: AnnouncementCard[]
   scriptureTextAlign?: 'left' | 'center'
@@ -2622,6 +2627,44 @@ function ItemSettingsPanel({
             className="w-full text-xs text-foreground bg-background border border-border rounded-md px-3 py-2 resize-none outline-none placeholder:text-muted-foreground/40 focus:border-primary/50 transition-colors leading-relaxed"
           />
         </div>
+
+        {/* Display routing — any projectable item (not section dividers) */}
+        {currentItem && currentItem.itemType !== 'section' && (() => {
+          const routing = currentItem.displayRouting ?? 'default'
+          const options = [
+            { value: 'default' as const, label: 'Default', title: 'Normal Main Projection and text-only Confidence Monitor' },
+            { value: 'stage_only' as const, label: 'Stage Only', title: 'Main Projection blacked out; Confidence Monitor mirrors full content — for dance/performance items' },
+            { value: 'both_screens' as const, label: 'Both Screens', title: 'Both outputs show full projection content' },
+          ]
+          return (
+            <div className="px-4 py-3 border-b border-border">
+              <div className="flex items-center gap-1.5 mb-2">
+                <Monitor className="h-3 w-3 text-muted-foreground" />
+                <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Display Routing</label>
+              </div>
+              <div className="flex rounded-lg overflow-hidden border border-border">
+                {options.map(o => (
+                  <button
+                    key={o.value}
+                    title={o.title}
+                    disabled={readOnly}
+                    onClick={() => onDisplayRoutingChange(o.value === 'default' ? null : o.value)}
+                    className={`flex-1 py-1.5 px-1 text-[10px] font-semibold transition-colors disabled:opacity-40 ${
+                      routing === o.value
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-background text-muted-foreground hover:bg-accent/40'
+                    }`}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[10px] text-muted-foreground/70 mt-1.5 leading-relaxed">
+                Applied automatically only while this item is live — the previous display setup is restored the moment you leave it.
+              </p>
+            </div>
+          )
+        })()}
 
         {/* Scale mode — image media only */}
         {currentItem?.itemType === 'media' && !/\.(mp4|webm|mov|mp3|wav|ogg|m4a|aac|flac)$/i.test(currentItem.mediaPath ?? '') && (() => {

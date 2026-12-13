@@ -1,4 +1,4 @@
-import type { Song, Section, SlidePayload, SongWithSections } from '../../../shared/types'
+import type { Song, Section, SlidePayload, SongWithSections, DisplayState, ConfidenceMode, DisplayRoutingPreset } from '../../../shared/types'
 
 interface ServiceDate {
   id: number
@@ -30,6 +30,7 @@ interface LineupItemWithSong {
   mediaCollection: string | null
   musicPlayerDir: string | null
   customText: string | null
+  displayRouting: DisplayRoutingPreset | null
   song: SongWithSections | null
 }
 interface Theme {
@@ -280,6 +281,7 @@ declare global {
         setMediaCollectionConfig: (lineupItemId: number, patch: { items?: string[]; autoAdvance?: boolean; intervalSeconds?: number; loop?: boolean }) => Promise<unknown>
         addMusicPlayer:     (serviceDateId: number) => Promise<unknown>
         setMusicPlayerDir:  (lineupItemId: number, dirPath: string | null) => Promise<boolean>
+        setDisplayRouting:  (lineupItemId: number, routing: DisplayRoutingPreset | null) => Promise<boolean>
       }
       music: {
         pickDirectory: () => Promise<string | null>
@@ -340,6 +342,16 @@ declare global {
         ready:    ()                   => void
         onClosed: (cb: () => void)     => () => void
         onOpened: (cb: () => void)     => () => void
+      }
+      display: {
+        getState: () => Promise<DisplayState>
+        setConfidenceMode: (mode: ConfidenceMode) => Promise<DisplayState>
+        setMainBlackout: (blackout: boolean) => Promise<DisplayState>
+        activateStagePresentation: () => Promise<DisplayState>
+        restoreDisplays: () => Promise<DisplayState>
+        onStateChanged: (cb: (state: DisplayState) => void) => () => void
+        onMainBlackoutChanged: (cb: (blackout: boolean) => void) => () => void
+        onConfidenceModeChanged: (cb: (mode: ConfidenceMode) => void) => () => void
       }
       sync: {
         getStatus:               () => Promise<SyncStatus>
@@ -419,6 +431,7 @@ interface PwaLineupItem {
   imageScaleMode?: string | null
   mediaSubtype?: 'image' | 'audio' | 'video' | null
   musicPlayerTracks?: string[]
+  displayRouting?: DisplayRoutingPreset | null
 }
 
 type PwaStateUpdate =

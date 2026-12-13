@@ -1,9 +1,15 @@
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
-import type { SlidePayload } from "../../../../../shared/types";
+import type { SlidePayload, ConfidenceMode } from "../../../../../shared/types";
 import AnnouncementCardsView from "../../components/AnnouncementCardsView";
 import { basenameOf } from "../../lib/utils";
+import ProjectionRenderer from "./ProjectionRenderer";
 
 export default function ConfidenceMonitor() {
+  // Confidence (default, text-only — existing behavior below, unchanged),
+  // Mirror (reuses ProjectionRenderer to show the exact live projection
+  // output, muted), or Blackout (solid black, window stays open). See
+  // src/main/lib/displayState.ts for the single source of truth this mirrors.
+  const [confidenceMode, setConfidenceMode] = useState<ConfidenceMode>("confidence");
   const [slide, setSlide] = useState<SlidePayload | null>(null);
   const [isBlank, setIsBlank] = useState(false);
   const [time, setTime] = useState("");
@@ -84,6 +90,12 @@ export default function ConfidenceMonitor() {
 
   useEffect(() => {
     window.worshipsync.confidence.ready();
+  }, []);
+
+  useEffect(() => {
+    window.worshipsync.display?.getState?.().then((s) => setConfidenceMode(s.confidenceMode)).catch(() => {});
+    const cleanup = window.worshipsync.display?.onConfidenceModeChanged?.((mode) => setConfidenceMode(mode));
+    return () => cleanup?.();
   }, []);
 
   useEffect(() => {
@@ -246,6 +258,23 @@ export default function ConfidenceMonitor() {
     observer.observe(wrapper);
     return () => observer.disconnect();
   }, [showEnlargedNext, nextSongTitle, nextSongSection, nextLines]);
+
+  // Blackout — solid black, window stays open, no content rendered at all
+  // (the slide/blank/etc. listeners above keep running regardless, so the
+  // instant the operator switches back to Confidence or Mirror mode, whatever
+  // is actually live is already known and renders immediately).
+  if (confidenceMode === "blackout") {
+    return <div style={{ width: "100vw", height: "100vh", background: "#000" }} />;
+  }
+
+  // Mirror — reuses the exact same renderer the Main Projection output uses,
+  // fed by the identical slide:show/blank/logo/countdown/video* events (see
+  // slide/handlers.ts, which forwards all of these to the confidence window
+  // unconditionally). Always muted so it never produces a second audible copy
+  // of whatever's playing on the real output.
+  if (confidenceMode === "mirror") {
+    return <ProjectionRenderer primary={false} muted />;
+  }
 
   return (
     <div

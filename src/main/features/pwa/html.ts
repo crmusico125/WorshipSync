@@ -186,6 +186,38 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:-apple-
 .bw-nav-btn .lbl{font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .bw-nav-btn .ref{font-size:13px;font-weight:700;color:var(--text)}
 #btn-bible:hover{color:var(--text)}
+#btn-display{display:flex;align-items:center;gap:4px;background:none;border:1px solid var(--border);border-radius:8px;color:var(--muted);padding:5px 9px;font-size:11px;cursor:pointer;flex-shrink:0}
+#btn-display:hover{color:var(--text)}
+#btn-display.active{border-color:rgba(124,58,237,.4);background:var(--primary-dim);color:var(--primary)}
+
+/* ── Display Controls bottom sheet (Stage Presentation Mode) ── */
+#display-sheet{position:fixed;inset:0;z-index:300;pointer-events:none}
+#display-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.6);opacity:0;transition:opacity .24s}
+#display-panel{position:absolute;bottom:0;left:0;right:0;max-height:88dvh;background:var(--surface);border-radius:20px 20px 0 0;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .28s cubic-bezier(.4,0,.2,1);overflow:hidden}
+#display-sheet.open{pointer-events:auto}
+#display-sheet.open #display-backdrop{opacity:1}
+#display-sheet.open #display-panel{transform:translateY(0)}
+#display-header{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 10px;flex-shrink:0}
+#display-header h3{font-size:16px;font-weight:700}
+#display-close-btn{background:none;border:none;color:var(--muted);font-size:20px;line-height:1;cursor:pointer;padding:4px 8px;border-radius:8px}
+#display-body{overflow-y:auto;padding:4px 16px 24px;display:flex;flex-direction:column;gap:18px}
+.disp-auto-badge{display:flex;align-items:center;gap:8px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.25);color:#f59e0b;border-radius:12px;padding:10px 14px;font-size:12px;font-weight:600}
+.disp-section-label{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.disp-stage-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--surface2);border:2px solid var(--border);color:var(--text);border-radius:14px;padding:16px;font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;cursor:pointer;transition:all .12s}
+.disp-stage-btn:active{transform:scale(.98)}
+.disp-stage-btn.active{background:rgba(124,58,237,.18);border-color:var(--primary)}
+.disp-restore-btn{width:100%;margin-top:8px;background:none;border:1px solid var(--border);color:var(--muted);border-radius:10px;padding:10px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;cursor:pointer}
+.disp-restore-btn:disabled{opacity:.3;pointer-events:none}
+.disp-seg{display:flex;border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.disp-seg button{flex:1;background:var(--surface2);border:none;color:var(--muted);padding:10px 4px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;cursor:pointer}
+.disp-seg button.active{background:rgba(245,158,11,.85);color:#1a1200}
+.disp-toggle-row{display:flex;align-items:center;justify-content:space-between;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px 14px}
+.disp-toggle-row span{font-size:13px;font-weight:600}
+.disp-switch{width:44px;height:26px;border-radius:13px;background:var(--border);position:relative;cursor:pointer;transition:background .15s;flex-shrink:0}
+.disp-switch.on{background:var(--primary)}
+.disp-switch::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
+.disp-switch.on::after{transform:translateX(18px)}
+.disp-hint{font-size:11px;color:var(--muted);line-height:1.5}
 
 /* ── Disconnected overlay ── */
 #disconnected{display:none;position:fixed;inset:0;background:rgba(10,10,18,.92);z-index:999;align-items:center;justify-content:center;flex-direction:column;gap:12px;text-align:center;padding:32px}
@@ -216,6 +248,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:-apple-
     <div id="item-title">WorshipSync</div>
     <div id="item-subtitle"></div>
     <button id="btn-lineup-toggle" onclick="toggleLineup()">☰ Lineup</button>
+    <button id="btn-display" onclick="openDisplaySheet()">🖥️ Display</button>
     <button id="btn-bible" onclick="openBible()">📖 Bible</button>
   </div>
 
@@ -278,6 +311,46 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:-apple-
   </div>
 </div>
 
+<!-- Display Controls sheet (Stage Presentation Mode) -->
+<div id="display-sheet">
+  <div id="display-backdrop" onclick="closeDisplaySheet()"></div>
+  <div id="display-panel">
+    <div id="display-header">
+      <h3>Display Controls</h3>
+      <button id="display-close-btn" onclick="closeDisplaySheet()">✕</button>
+    </div>
+    <div id="display-body">
+      <div id="disp-auto-badge" class="disp-auto-badge" style="display:none"></div>
+
+      <div>
+        <div class="disp-section-label">Stage Presentation Mode</div>
+        <button id="disp-stage-btn" class="disp-stage-btn">
+          <span>🎭</span><span id="disp-stage-label">Activate</span>
+        </button>
+        <button id="disp-restore-btn" class="disp-restore-btn" onclick="cmd('display-restore')" disabled>Restore Previous Displays</button>
+        <div class="disp-hint" style="margin-top:8px">One tap blacks out Main Projection while the Confidence Monitor mirrors the full live content — ideal for kids' dance and other performances.</div>
+      </div>
+
+      <div>
+        <div class="disp-section-label">Confidence Monitor</div>
+        <div class="disp-seg">
+          <button id="disp-mode-confidence" onclick="cmd('display-set-confidence-mode',{mode:'confidence'})">Text</button>
+          <button id="disp-mode-mirror" onclick="cmd('display-set-confidence-mode',{mode:'mirror'})">Mirror</button>
+          <button id="disp-mode-blackout" onclick="cmd('display-set-confidence-mode',{mode:'blackout'})">Black</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="disp-section-label">Main Projection</div>
+        <div class="disp-toggle-row">
+          <span>Blackout</span>
+          <div id="disp-blackout-switch" class="disp-switch" onclick="toggleMainBlackout()"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Disconnected overlay -->
 <div id="disconnected">
   <div class="spinner"></div>
@@ -315,6 +388,10 @@ const S = {
   serviceDate: null,  // 'YYYY-MM-DD'
   serviceTime: null,  // 'HH:MM'
   pin: '',            // controller PIN (empty = no PIN required or not yet entered)
+  // Stage Presentation Mode — single authoritative state, kept in sync with the
+  // desktop Presenter and every other connected controller. See
+  // src/main/lib/displayState.ts.
+  display: { mainBlackout: false, confidenceMode: 'confidence', stagePresentationActive: false, autoRouting: null, canRestore: false },
 }
 
 // ── PIN helpers ────────────────────────────────────────────────────────────
@@ -422,6 +499,7 @@ async function fetchState() {
     var stillValid = S.activeLineupIdx >= 0 && S.activeLineupIdx < S.lineup.length
     if (wasFollowingLive || !stillValid) S.activeLineupIdx = S.currentLineupIdx
     S.activeSlideIdx = s.currentSlideIdx ?? -1
+    if (s.display) S.display = s.display
     renderAll()
   } catch (err) { console.error('[pwa] fetchState failed:', err) }
 }
@@ -439,12 +517,17 @@ function handleEvent(ev) {
       S.bibleBrowserState = ev.bibleBrowserState ?? null
       S.serviceDate = ev.serviceDate ?? null
       S.serviceTime = ev.serviceTime ?? null
+      if (ev.display) S.display = ev.display
       if (ev.lineup?.length) {
         S.lineup = ev.lineup
         S.currentLineupIdx = ev.currentLineupIdx ?? -1
         S.activeLineupIdx = S.currentLineupIdx
       }
       renderAll()
+      break
+    case 'displayState':
+      S.display = { mainBlackout: ev.mainBlackout, confidenceMode: ev.confidenceMode, stagePresentationActive: ev.stagePresentationActive, autoRouting: ev.autoRouting, canRestore: ev.canRestore }
+      renderDisplayControls()
       break
     case 'audioState':
       S.audioState = { isPlaying: ev.isPlaying, currentTime: ev.currentTime, duration: ev.duration, lineupItemId: ev.lineupItemId, trackName: ev.trackName }
@@ -624,6 +707,52 @@ function renderAll() {
   renderLineupList()
   renderSlides()
   renderTransport()
+  renderDisplayControls()
+}
+
+// ── Display Controls (Stage Presentation Mode) ──────────────────────────────
+function openDisplaySheet() {
+  document.getElementById('display-sheet').classList.add('open')
+}
+function closeDisplaySheet() {
+  document.getElementById('display-sheet').classList.remove('open')
+}
+function toggleMainBlackout() {
+  cmd('display-set-main-blackout', { value: !S.display.mainBlackout })
+}
+function renderDisplayControls() {
+  const d = S.display || {}
+  const topbarBtn = document.getElementById('btn-display')
+  if (topbarBtn) topbarBtn.classList.toggle('active', !!d.stagePresentationActive || d.confidenceMode === 'mirror' || d.confidenceMode === 'blackout' || !!d.mainBlackout)
+
+  const badge = document.getElementById('disp-auto-badge')
+  if (badge) {
+    if (d.autoRouting) {
+      badge.style.display = 'flex'
+      badge.innerHTML = '<span>✨</span><span>Auto-routing active: ' + (d.autoRouting.preset === 'stage_only' ? 'Stage Only' : 'Both Screens') + ' — restores when you leave this item</span>'
+    } else {
+      badge.style.display = 'none'
+    }
+  }
+
+  const stageBtn = document.getElementById('disp-stage-btn')
+  const stageLabel = document.getElementById('disp-stage-label')
+  if (stageBtn && stageLabel) {
+    stageBtn.classList.toggle('active', !!d.stagePresentationActive)
+    stageLabel.textContent = d.stagePresentationActive ? 'Active — tap to adjust' : 'Activate'
+    stageBtn.onclick = () => cmd(d.stagePresentationActive ? 'display-restore' : 'display-stage-presentation')
+  }
+
+  const restoreBtn = document.getElementById('disp-restore-btn')
+  if (restoreBtn) restoreBtn.disabled = !d.canRestore
+
+  ;['confidence', 'mirror', 'blackout'].forEach(mode => {
+    const el = document.getElementById('disp-mode-' + mode)
+    if (el) el.classList.toggle('active', d.confidenceMode === mode)
+  })
+
+  const blackoutSwitch = document.getElementById('disp-blackout-switch')
+  if (blackoutSwitch) blackoutSwitch.classList.toggle('on', !!d.mainBlackout)
 }
 
 function renderStatus() {

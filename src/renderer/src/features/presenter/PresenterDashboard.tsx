@@ -42,6 +42,7 @@ import {
   Loader2,
   Shuffle,
   Type,
+  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -50,7 +51,7 @@ import LibraryModal from "../../components/LibraryModal";
 import BackgroundPickerPanel from "../../components/BackgroundPickerPanel";
 import EditLyricsModal from "../../components/EditLyricsModal";
 import TranslationPicker from "../../components/TranslationPicker";
-import type { AnnouncementCard } from "../../../../../shared/types";
+import type { AnnouncementCard, DisplayState } from "../../../../../shared/types";
 import { fetchBiblePassage, bibleResultToScriptureRef, FREE_TRANSLATIONS, fetchApiBibleTranslations, translationDisplayName, seedTranslationLabel, type BibleTranslation, type BibleApiResult, type BibleApiVerse } from "../../lib/bibleApi";
 import { toFileUrl, basenameOf } from "../../lib/utils";
 import { parseMediaCollection, type MediaCollectionConfig } from "../../lib/mediaCollection";
@@ -93,6 +94,7 @@ interface LiveSong {
   mediaCollection: string | null;
   musicPlayerDir: string | null;
   customText: string | null;
+  displayRouting: 'default' | 'stage_only' | 'both_screens' | null;
   slides: Slide[];
 }
 
@@ -321,6 +323,15 @@ export default function PresenterDashboard({
   >(undefined);
   const [confidenceOpen, setConfidenceOpen] = useState(false);
   const [selectedConfidenceDisplayId, setSelectedConfidenceDisplayId] = useState<number | undefined>(undefined);
+  // Stage Presentation Mode — single authoritative state, kept in sync with the
+  // main process and (through it) every PWA Controller. See src/main/lib/displayState.ts.
+  const [displayState, setDisplayState] = useState<DisplayState>({
+    mainBlackout: false,
+    confidenceMode: "confidence",
+    stagePresentationActive: false,
+    autoRouting: null,
+    canRestore: false,
+  });
   const [outputBarCollapsed, setOutputBarCollapsed] = useState(false);
   const routingUndoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [routingUndoState, setRoutingUndoState] = useState<{
@@ -827,6 +838,15 @@ export default function PresenterDashboard({
     };
   }, []);
 
+  // ── Stage Presentation Mode: fetch current state on mount, then stay in sync
+  // with every future change regardless of source (this window's own buttons,
+  // another PWA Controller, or automatic per-item routing). ──────────────────
+  useEffect(() => {
+    window.worshipsync.display?.getState?.().then(setDisplayState).catch(() => {});
+    const cleanup = window.worshipsync.display?.onStateChanged?.((state) => setDisplayState(state));
+    return () => cleanup?.();
+  }, []);
+
   // ── Sync settings changes from SettingsScreen in real time ───────────────
   useEffect(() => {
     const handler = (e: Event) => {
@@ -876,6 +896,7 @@ export default function PresenterDashboard({
           mediaCollection: null,
           musicPlayerDir: null,
           customText: null,
+          displayRouting: item.displayRouting ?? null,
           slides: [],
         };
       }
@@ -898,6 +919,7 @@ export default function PresenterDashboard({
           mediaCollection: null,
           musicPlayerDir: null,
           customText: null,
+          displayRouting: item.displayRouting ?? null,
           slides: [],
         };
       }
@@ -921,6 +943,7 @@ export default function PresenterDashboard({
           mediaCollection: null,
           musicPlayerDir: null,
           customText: null,
+          displayRouting: item.displayRouting ?? null,
           slides: [],
         };
       }
@@ -957,6 +980,7 @@ export default function PresenterDashboard({
           mediaCollection: null,
           musicPlayerDir: null,
           customText: null,
+          displayRouting: item.displayRouting ?? null,
           slides: scriptureSlides,
         };
       }
@@ -995,6 +1019,7 @@ export default function PresenterDashboard({
           mediaCollection: null,
           musicPlayerDir: null,
           customText: null,
+          displayRouting: item.displayRouting ?? null,
           slides: announcementSlides,
         };
       }
@@ -1019,6 +1044,7 @@ export default function PresenterDashboard({
           mediaCollection: null,
           musicPlayerDir: null,
           customText: null,
+          displayRouting: item.displayRouting ?? null,
           slides: [],
         };
       }
@@ -1043,6 +1069,7 @@ export default function PresenterDashboard({
           mediaCollection: item.mediaCollection ?? null,
           musicPlayerDir: null,
           customText: null,
+          displayRouting: item.displayRouting ?? null,
           slides: [],
         };
       }
@@ -1067,6 +1094,7 @@ export default function PresenterDashboard({
           mediaCollection: null,
           musicPlayerDir: item.musicPlayerDir ?? null,
           customText: null,
+          displayRouting: item.displayRouting ?? null,
           slides: [],
         };
       }
@@ -1103,6 +1131,7 @@ export default function PresenterDashboard({
           mediaCollection: null,
           musicPlayerDir: null,
           customText: item.customText ?? null,
+          displayRouting: item.displayRouting ?? null,
           slides: customTextSlides,
         };
       }
@@ -1127,6 +1156,7 @@ export default function PresenterDashboard({
           mediaCollection: null,
           musicPlayerDir: null,
           customText: null,
+          displayRouting: item.displayRouting ?? null,
           slides: [],
         };
       }
@@ -1174,6 +1204,7 @@ export default function PresenterDashboard({
         mediaCollection: null,
         musicPlayerDir: null,
         customText: null,
+        displayRouting: item.displayRouting ?? null,
         slides: buildSlidesForSong(filtered, maxLines),
       };
     });
@@ -1234,6 +1265,7 @@ export default function PresenterDashboard({
       musicPlayerTracks: s.itemType === 'music_player'
         ? (musicPlayerTrackCache[s.lineupItemId] ?? []).map(t => t.filename)
         : undefined,
+      displayRouting: s.displayRouting ?? null,
       slides: s.slides.map((sl, idx) => ({
         idx,
         sectionLabel: sl.sectionLabel,
@@ -5432,6 +5464,23 @@ export default function PresenterDashboard({
             )}
           </div>
           <button
+            onClick={() => {
+              const action = displayState.stagePresentationActive
+                ? window.worshipsync.display.restoreDisplays
+                : window.worshipsync.display.activateStagePresentation;
+              action().then(setDisplayState);
+            }}
+            title="Stage Presentation Mode — one click to black out Main Projection while Confidence Monitor mirrors the full live content"
+            className={`shrink-0 flex items-center gap-1 h-6 px-2 rounded-full text-[9px] font-black uppercase tracking-wider transition-colors border ${
+              displayState.stagePresentationActive
+                ? "bg-violet-500/20 text-violet-300 border-violet-500/40"
+                : "bg-muted text-muted-foreground hover:bg-accent/60 border-transparent"
+            }`}
+          >
+            <MonitorOff className="h-2.5 w-2.5" />
+            Stage Presentation
+          </button>
+          <button
             onClick={() => setOutputBarCollapsed(false)}
             className="ml-auto shrink-0 flex items-center gap-1.5 h-6 px-2 rounded text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
             title="Expand output bar"
@@ -5448,10 +5497,47 @@ export default function PresenterDashboard({
         <div className="shrink-0 border-t border-border bg-card flex flex-col" style={{ height: 200 }}>
 
           {/* Header strip */}
-          <div className="flex items-center justify-between px-3 shrink-0" style={{ height: 20 }}>
+          <div className="flex items-center justify-between px-3 shrink-0" style={{ height: 22 }}>
             <div className="flex items-center gap-1.5">
               <Tv className="h-2.5 w-2.5 text-muted-foreground/40" />
               <span className="text-[7px] font-black uppercase tracking-[0.2em] text-muted-foreground/40">Outputs</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {displayState.autoRouting && (
+                <span
+                  className="flex items-center gap-1 text-[8px] font-bold uppercase tracking-wider text-amber-400 bg-amber-500/10 border border-amber-500/25 px-1.5 py-0.5 rounded-full"
+                  title="This item's Display Routing preset is active — restores automatically when it stops being live"
+                >
+                  <Sparkles className="h-2 w-2" />
+                  Auto: {displayState.autoRouting.preset === "stage_only" ? "Stage Only" : "Both Screens"}
+                </span>
+              )}
+              <button
+                onClick={() => {
+                  const action = displayState.stagePresentationActive
+                    ? window.worshipsync.display.restoreDisplays
+                    : window.worshipsync.display.activateStagePresentation;
+                  action().then(setDisplayState);
+                }}
+                title="One click: blacks out Main Projection while Confidence Monitor mirrors the full live content — for children's dance and other performances"
+                className={`flex items-center gap-1 h-5 px-2 rounded-full text-[9px] font-black uppercase tracking-wider transition-colors border ${
+                  displayState.stagePresentationActive
+                    ? "bg-violet-500/20 text-violet-300 border-violet-500/40"
+                    : "bg-muted text-muted-foreground hover:bg-accent/60 border-transparent"
+                }`}
+              >
+                <MonitorOff className="h-2.5 w-2.5" />
+                Stage Presentation
+              </button>
+              {displayState.canRestore && (
+                <button
+                  onClick={() => window.worshipsync.display.restoreDisplays().then(setDisplayState)}
+                  title="Restore the display setup from before Stage Presentation Mode"
+                  className="flex items-center gap-1 h-5 px-2 rounded-full text-[9px] font-bold uppercase tracking-wider bg-muted text-muted-foreground hover:bg-accent/60 transition-colors"
+                >
+                  <RefreshCw className="h-2.5 w-2.5" /> Restore
+                </button>
+              )}
             </div>
             <button
               onClick={() => setOutputBarCollapsed(true)}
@@ -5471,11 +5557,24 @@ export default function PresenterDashboard({
             <div className="flex items-center gap-1.5 mb-1 shrink-0">
               <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${!isBlank && !isLogo && (countdownRunning || liveSlideIdxRef.current >= 0) ? "bg-green-500" : "bg-muted-foreground/30"}`} />
               <span className="text-[9px] font-black uppercase tracking-wider text-muted-foreground">Main Projection</span>
-              {selectedDisplayId !== undefined && !displays.find(d => d.id === selectedDisplayId) && (
-                <span className="flex items-center gap-1 text-[8px] font-bold text-red-400 bg-red-500/10 border border-red-500/25 px-1 py-0.5 rounded-full leading-none ml-auto">
-                  <AlertCircle className="h-2 w-2 shrink-0" /> Disconnected
-                </span>
-              )}
+              <div className="ml-auto flex items-center gap-1.5">
+                {selectedDisplayId !== undefined && !displays.find(d => d.id === selectedDisplayId) && (
+                  <span className="flex items-center gap-1 text-[8px] font-bold text-red-400 bg-red-500/10 border border-red-500/25 px-1 py-0.5 rounded-full leading-none">
+                    <AlertCircle className="h-2 w-2 shrink-0" /> Disconnected
+                  </span>
+                )}
+                <button
+                  onClick={() => window.worshipsync.display.setMainBlackout(!displayState.mainBlackout).then(setDisplayState)}
+                  title="Blacks out Main Projection only — the live content underneath keeps running and the Confidence Monitor is unaffected"
+                  className={`shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded-full transition-colors ${
+                    displayState.mainBlackout
+                      ? "bg-violet-500/20 text-violet-300 hover:bg-red-500/15 hover:text-red-400"
+                      : "bg-muted text-muted-foreground hover:bg-primary/20 hover:text-primary"
+                  }`}
+                >
+                  {displayState.mainBlackout ? "BLACKED OUT" : "Blackout"}
+                </button>
+              </div>
             </div>
             {/* Thumbnail — 16:9, height-driven */}
             <div className="flex-1 flex items-center min-h-0 mb-1">
@@ -5496,7 +5595,12 @@ export default function PresenterDashboard({
                   );
                 })()}
                 {/* Content / state overlay */}
-                {isLogo ? (
+                {displayState.mainBlackout ? (
+                  <div className="absolute inset-0 bg-black flex flex-col items-center justify-center gap-1 z-10">
+                    <MonitorOff className="h-4 w-4 text-violet-400/50" />
+                    <span className="text-[8px] font-bold uppercase tracking-widest text-violet-400/50">Blacked Out</span>
+                  </div>
+                ) : isLogo ? (
                   <div className="absolute inset-0 bg-gradient-to-br from-zinc-900 to-black flex flex-col items-center justify-center gap-1">
                     <Tv className="h-4 w-4 text-muted-foreground/40" />
                     <span className="text-[8px] font-bold uppercase tracking-widest text-muted-foreground/40">Logo</span>
@@ -5658,6 +5762,34 @@ export default function PresenterDashboard({
                 {confidenceOpen ? "ON" : "OFF"}
               </button>
             </div>
+            {/* Mode selector — Confidence (text-only, default) / Mirror (full projection
+                content incl. backgrounds/video) / Blackout (solid black, window stays open) */}
+            {confidenceOpen && (
+              <div className="flex rounded-lg overflow-hidden border border-border mb-1.5 shrink-0">
+                {([
+                  { value: "confidence" as const, label: "Text" },
+                  { value: "mirror" as const, label: "Mirror" },
+                  { value: "blackout" as const, label: "Black" },
+                ]).map(m => (
+                  <button
+                    key={m.value}
+                    title={
+                      m.value === "confidence" ? "Text-only confidence layout (default)" :
+                      m.value === "mirror" ? "Mirrors the full Main Projection, including backgrounds and video" :
+                      "Solid black — window stays open"
+                    }
+                    onClick={() => window.worshipsync.display.setConfidenceMode(m.value).then(setDisplayState)}
+                    className={`flex-1 py-1 text-[9px] font-bold uppercase tracking-wide transition-colors ${
+                      displayState.confidenceMode === m.value
+                        ? "bg-amber-500/80 text-black"
+                        : "bg-background text-muted-foreground hover:bg-accent/40"
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            )}
             {/* Thumbnail — 16:9, height-driven */}
             <div className="flex-1 flex items-center min-h-0 mb-1">
               <div
@@ -5671,6 +5803,16 @@ export default function PresenterDashboard({
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
                   <MonitorOff className="h-3.5 w-3.5" style={{ color: "rgba(255,255,255,0.15)" }} />
                   <span className="text-[8px] font-medium" style={{ color: "rgba(255,255,255,0.15)" }}>Off</span>
+                </div>
+              ) : displayState.confidenceMode === "blackout" ? (
+                <div className="absolute inset-0 bg-black flex flex-col items-center justify-center gap-1">
+                  <MonitorOff className="h-3.5 w-3.5" style={{ color: "rgba(255,255,255,0.15)" }} />
+                  <span className="text-[7px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.15)" }}>Blackout</span>
+                </div>
+              ) : displayState.confidenceMode === "mirror" ? (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-1" style={{ background: "rgba(139,92,246,0.08)" }}>
+                  <Sparkles className="h-3.5 w-3.5 text-violet-400/60" />
+                  <span className="text-[7px] font-bold uppercase tracking-widest text-violet-400/60">Mirroring Main</span>
                 </div>
               ) : isBlank ? (
                 liveEnlargedNext ? liveEnlargedNext : (

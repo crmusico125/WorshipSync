@@ -192,6 +192,9 @@ export async function importPackage(zipPath: string, workspaceRoot: string): Pro
           mediaCollection: item.mediaCollection ? rewriteMediaCollection(item.mediaCollection, rewritePath) : null,
           // musicPlayerDir is intentionally never set — it's never packaged (external, user-owned folder).
           customText: item.customText,
+          // Packages from before this feature existed have no displayRouting field at all
+          // (undefined, not null) — falsy-coalesce so old imports behave as 'default'.
+          displayRouting: (item.displayRouting ?? null) as 'default' | 'stage_only' | 'both_screens' | null,
         }).run()
       }
 

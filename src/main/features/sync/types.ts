@@ -72,6 +72,8 @@ export interface ServiceJsonLineupItem {
   mediaCollection: string | null
   hasMusicPlayerDir: boolean // musicPlayerDir itself is never packaged
   customText: string | null
+  // Absent on packages built before this feature existed — treated as 'default' on import.
+  displayRouting: string | null
 }
 
 export interface ServiceJson {

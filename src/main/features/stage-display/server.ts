@@ -12,6 +12,10 @@ import {
   stage, windows,
 } from '../../lib/state'
 import { broadcastAll, broadcastPwa, formatDuration } from '../../lib/broadcast'
+import {
+  onItemWentLive, getDisplayState,
+  setConfidenceMode, setMainBlackout, activateStagePresentation, restoreDisplays,
+} from '../../lib/displayState'
 import { STAGE_DISPLAY_HTML } from './html'
 import { PWA_CONTROLLER_HTML } from '../pwa/html'
 import { fetchBibleTranslations, searchPassage, COMMON_ABBREVS } from '../pwa/bibleProxy'
@@ -95,7 +99,7 @@ export function startStageServer(port = 4040, pin?: string | null): Promise<bool
         if (isPwa) {
           setPwaClients([...getPwaClients(), client])
           // Full snapshot for PWA: includes lineup, audio/video state, service date/time
-          client.send({ type: 'init', slide: stage.slide, blank: stage.blank, logo: stage.logo, countdown: stage.countdown, nextLines: stage.nextLines, nextSectionLabel: stage.nextLabel, lineup: stage.lineup, currentLineupIdx: stage.currentLineupIdx, serviceDate: stage.serviceDate, serviceTime: stage.serviceTime, audioState: stage.audioState, videoState: stage.videoState, bibleBrowserState: stage.bibleBrowserState })
+          client.send({ type: 'init', slide: stage.slide, blank: stage.blank, logo: stage.logo, countdown: stage.countdown, nextLines: stage.nextLines, nextSectionLabel: stage.nextLabel, lineup: stage.lineup, currentLineupIdx: stage.currentLineupIdx, serviceDate: stage.serviceDate, serviceTime: stage.serviceTime, audioState: stage.audioState, videoState: stage.videoState, bibleBrowserState: stage.bibleBrowserState, display: getDisplayState() })
           req.on('close', () => { setPwaClients(getPwaClients().filter(c => c !== client)) })
           sock.on('error', () => { setPwaClients(getPwaClients().filter(c => c !== client)) })
         } else {
@@ -125,6 +129,7 @@ export function startStageServer(port = 4040, pin?: string | null): Promise<bool
           bibleBrowserState: stage.bibleBrowserState,
           serviceDate: stage.serviceDate,
           serviceTime: stage.serviceTime,
+          display: getDisplayState(),
           pinRequired: !!_controllerPin,
         })
         res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-cache' })
@@ -373,6 +378,21 @@ function handleControllerCommand(req: IncomingMessage, res: ServerResponse): voi
         }
         break
       }
+      case 'display-set-confidence-mode': {
+        const { mode } = cmd as { mode: 'confidence' | 'mirror' | 'blackout' }
+        setConfidenceMode(mode)
+        break
+      }
+      case 'display-set-main-blackout': {
+        setMainBlackout(Boolean(cmd.value))
+        break
+      }
+      case 'display-stage-presentation':
+        activateStagePresentation()
+        break
+      case 'display-restore':
+        restoreDisplays()
+        break
       case 'ping':
         break  // no-op — used to verify PIN without side effects
       default:
@@ -447,6 +467,10 @@ function projectSlide(lineupIdx: number, slideIdx: number): void {
   if (!slide) return
 
   stage.currentLineupIdx = lineupIdx
+  // Apply/restore Stage Presentation Mode's automatic per-item display routing —
+  // the PWA-originated twin of the same hook in slide/handlers.ts's slide:show,
+  // so routing applies identically regardless of which interface went live.
+  onItemWentLive(item.id)
 
   if (slide.sectionType === 'blank') {
     // Bump the tracked slide index so subsequent next/prev presses advance past

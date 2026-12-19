@@ -612,8 +612,21 @@ export default function ProjectionRenderer({ primary = true, muted = false }: Pr
     const container = lyricsContainerRef.current;
     const text = lyricsTextRef.current;
     if (!container || !text) return;
-    const maxW = container.clientWidth;
-    const maxH = container.clientHeight;
+    // clientWidth/clientHeight include the container's own padding (the
+    // "standard lyrics" container carries its padding directly, unlike the
+    // scripture layout's dedicated unpadded inner box) — subtract it so maxW/
+    // maxH reflect the space actually available to the text, not the padded
+    // box as a whole. Otherwise text is measured against ~20% more room than
+    // it really has and silently overflows past the screen edge.
+    const containerStyle = getComputedStyle(container);
+    const maxW = container.clientWidth - parseFloat(containerStyle.paddingLeft) - parseFloat(containerStyle.paddingRight);
+    const maxH = container.clientHeight - parseFloat(containerStyle.paddingTop) - parseFloat(containerStyle.paddingBottom);
+    // Percentage-based padding yields a fractional maxW/maxH, but scrollWidth/
+    // scrollHeight are always integers — without slack, a wrapped line whose
+    // box exactly fills maxW (the normal case, since it's styled width: 100%)
+    // reads as "overflowing" by a fraction of a pixel and never stops
+    // shrinking. A 1px tolerance absorbs that rounding noise.
+    const EPSILON = 1;
     const lines = Array.from(text.children) as HTMLElement[];
 
     // First pass: keep every line on its own row (nowrap) and shrink within the
@@ -624,7 +637,7 @@ export default function ProjectionRenderer({ primary = true, muted = false }: Pr
     let size = theme.fontSize;
     const minSize = Math.max(20, theme.fontSize * 0.45);
     text.style.fontSize = `${size}px`;
-    while (size > minSize && (text.scrollHeight > maxH || text.scrollWidth > maxW)) {
+    while (size > minSize && (text.scrollHeight > maxH + EPSILON || text.scrollWidth > maxW + EPSILON)) {
       size -= 2;
       text.style.fontSize = `${size}px`;
     }
@@ -636,12 +649,12 @@ export default function ProjectionRenderer({ primary = true, muted = false }: Pr
     // nowrap pass left off) down to a readable floor — never shrink past the
     // point where text stops being legible on a projector just to avoid
     // clipping.
-    if (text.scrollWidth > maxW || text.scrollHeight > maxH) {
+    if (text.scrollWidth > maxW + EPSILON || text.scrollHeight > maxH + EPSILON) {
       for (const line of lines) line.style.whiteSpace = "normal";
       const readableFloor = 20;
       size = theme.fontSize;
       text.style.fontSize = `${size}px`;
-      while (size > readableFloor && (text.scrollHeight > maxH || text.scrollWidth > maxW)) {
+      while (size > readableFloor && (text.scrollHeight > maxH + EPSILON || text.scrollWidth > maxW + EPSILON)) {
         size -= 1;
         text.style.fontSize = `${size}px`;
       }
@@ -651,8 +664,32 @@ export default function ProjectionRenderer({ primary = true, muted = false }: Pr
   }, [theme.fontSize]);
 
   useEffect(() => {
-    if (displayState === "slide" && currentFrame) requestAnimationFrame(fitText);
+    if (displayState !== "slide" || !currentFrame) return;
+    requestAnimationFrame(fitText);
+    // The initial measurement can race a not-yet-loaded font (e.g. a theme's
+    // custom fontFamily that hasn't been used yet this session) — the fallback
+    // font's metrics are narrower/wider than the real one, so the computed
+    // size can be wrong once the real font swaps in. Re-measure once fonts
+    // actually finish loading to correct for that.
+    let cancelled = false;
+    document.fonts.ready.then(() => {
+      if (!cancelled) requestAnimationFrame(fitText);
+    });
+    return () => { cancelled = true; };
   }, [currentFrame, displayState, fitText]);
+
+  // Safety net: re-measure if the container itself resizes (window resize,
+  // display reconnect/resolution change) — the content doesn't change but the
+  // available space does.
+  useEffect(() => {
+    const container = lyricsContainerRef.current;
+    if (!container) return;
+    const ro = new ResizeObserver(() => {
+      if (displayState === "slide" && currentFrame) fitText();
+    });
+    ro.observe(container);
+    return () => ro.disconnect();
+  }, [displayState, currentFrame, fitText]);
 
   return (
     <div style={{ width: "100vw", height: "100vh", background: "#000", position: "relative", overflow: "hidden" }}>
